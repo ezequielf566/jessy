@@ -1,0 +1,117 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Primitive Definitions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      let adminEmail = "ezequielf566@gmail.com";
+      return isEmailVerified() && request.auth.token.email.lower() == adminEmail.lower();
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Phase 4: Validation Blueprints
+    function isValidCapsule(data) {
+      return data.id is string && data.id.size() <= 128 &&
+             data.trigger is string && data.trigger.size() <= 100 &&
+             data.name1 is string && data.name1.size() <= 100 &&
+             data.name2 is string && data.name2.size() <= 100 &&
+             (!('data' in data) || data.data == null || data.data is map) &&
+             data.photos is list && data.photos.size() <= 15 &&
+             (!('creatorUid' in data) || data.creatorUid == request.auth.uid) &&
+             (!('isPaid' in data) || data.isPaid is bool);
+    }
+
+    // 1. Capsules Match Block
+    match /capsules/{capsuleId} {
+      // ANYONE can read a paid capsule. Only owner/admin can read unpaid.
+      allow get: if (existing().isPaid == true) || 
+                    (isSignedIn() && (existing().creatorUid == request.auth.uid || isAdmin()));
+      
+      // Query Enforcer: List only my own capsules or if admin
+      allow list: if (isAdmin()) || 
+                    (isSignedIn() && existing().creatorUid == request.auth.uid);
+
+      allow create: if isEmailVerified() && 
+                      isValidId(capsuleId) &&
+                      isValidCapsule(incoming()) &&
+                      incoming().id == capsuleId &&
+                      incoming().createdAt == request.time &&
+                      incoming().isPaid == false; // Initial creation is never paid
+
+      allow update: if isEmailVerified() &&
+                      isValidCapsule(incoming()) &&
+                      (
+                        isAdmin() ||
+                        (
+                          isOwner(existing().creatorUid) &&
+                          incoming().creatorUid == existing().creatorUid &&
+                          incoming().createdAt == existing().createdAt &&
+                          // Action: Standard Update (prevent changing isPaid or plan directly)
+                          (
+                            incoming().diff(existing()).affectedKeys().hasOnly([
+                              'name1', 'name2', 'trigger', 'startDate', 'data', 'photos', 'story',
+                              'enableRoulette', 'enableScratchOff', 'enableRadar',
+                              'enableSoneto', 'enableMotivos', 'createConstellation',
+                              'signo1', 'signo2', 'radarLocation', 'radarMedia',
+                              'radarMediaType', 'pedidoReveal', 'pedidoType', 'objective',
+                              'motivos', 'musicUrl', 'storageUsage', 'tokenUsage'
+                            ])
+                          ) ||
+                          // Action: Activation (Only allowed if payment params are provided)
+                          // Note: Real activation usually happens via webhook or handled carefully
+                          (
+                            incoming().diff(existing()).affectedKeys().hasOnly(['isPaid', 'plan', 'paidAt', 'expiresAt']) &&
+                            existing().isPaid == false
+                          )
+                        )
+                      );
+
+      allow delete: if isAdmin() || isOwner(existing().creatorUid);
+    }
+
+    // 2. Users Match Block
+    match /users/{userId} {
+      allow read, write: if isOwner(userId);
+    }
+
+    // 3. Global Music Match Block
+    match /global_music/{musicId} {
+      allow read: if true;
+      allow create: if isEmailVerified(); // Anyone can upload music? (As per app logic)
+      allow update, delete: if isAdmin();
+    }
+
+    // 4. Interaction Collections (if any)
+    match /experience_templates/{templateId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+  }
+}

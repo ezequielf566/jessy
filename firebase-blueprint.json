@@ -1,0 +1,75 @@
+{
+  "entities": {
+    "Capsule": {
+      "title": "Capsule",
+      "description": "A digital time capsule/envelope with photos, messages, and music.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "creatorUid": { "type": "string" },
+        "creatorEmail": { "type": "string" },
+        "trigger": { "type": "string" },
+        "name1": { "type": "string" },
+        "name2": { "type": "string" },
+        "startDate": { "type": "string" },
+        "musicUrl": { "type": "string" },
+        "isPaid": { "type": "boolean" },
+        "plan": { "type": "string", "enum": ["monthly", "yearly", "lifetime", "none"] },
+        "paidAt": { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "enableRoulette": { "type": "boolean" },
+        "enableScratchOff": { "type": "boolean" },
+        "enableRadar": { "type": "boolean" },
+        "enableSoneto": { "type": "boolean" },
+        "enableMotivos": { "type": "boolean" },
+        "createConstellation": { "type": "boolean" },
+        "signo1": { "type": "string" },
+        "signo2": { "type": "string" },
+        "radarLocation": { "type": "string" },
+        "radarMedia": { "type": "string" },
+        "radarMediaType": { "type": "string" },
+        "pedidoReveal": { "type": "string" },
+        "pedidoType": { "type": "string" },
+        "photos": { 
+          "type": "array", 
+          "items": { 
+            "type": "object",
+            "properties": {
+              "url": { "type": "string" },
+              "type": { "type": "string" }
+            }
+          }
+        },
+        "data": { "type": "object" },
+        "tokenUsage": { "type": "object" },
+        "storageUsage": { "type": "number" }
+      },
+      "required": ["id", "createdAt", "trigger", "name1", "name2"]
+    },
+    "GlobalMusic": {
+      "title": "Global Music",
+      "description": "Shared music tracks available for all users",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "url": { "type": "string" },
+        "fileSize": { "type": "number", "description": "File size in bytes" },
+        "uploadedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "url"]
+    }
+  },
+  "firestore": {
+    "/capsules/{capsuleId}": {
+      "schema": "Capsule",
+      "description": "Collection of shared capsules"
+    },
+    "/global_music/{musicId}": {
+      "schema": "GlobalMusic",
+      "description": "Collection of shared music tracks"
+    }
+  }
+}
